@@ -18,7 +18,7 @@ import PlayersTab from './src/components/PlayersTab';
 import PartidasTab from './src/components/PartidasTab';
 import RankingTab from './src/components/RankingTab';
 import PresencaTab from './src/components/PresencaTab';
-import { Jogador, TimePartida, HistoricoRanking, ConfigPelada, PagamentosMap } from './src/types';
+import { Jogador, TimePartida, HistoricoRanking, ConfigPelada, PagamentosMap, LancamentoFinanceiro } from './src/types';
 import { sortearTimesEquilibrados } from './src/utils/teamBalancer';
 
 // ============================================
@@ -32,7 +32,7 @@ function AppContent() {
   const { historicoRanking, updateHistoricoRanking } = useRanking();
   const { config, updateConfig } = useConfig();
   const { pagamentos, updatePagamentos } = usePagamentos();
-  const { entradas, saidas, categoriasEntrada, categoriasSaida, updateCategorias } = useFinanceiro();
+  const { entradas, saidas, categoriasEntrada, categoriasSaida, updateCategorias, updateEntradas, updateSaidas } = useFinanceiro();
   const { dispatch } = useApp();
   
   const [carregando, setCarregando] = React.useState(true);
@@ -106,6 +106,14 @@ function AppContent() {
   const handleUpdatePagamentos = useCallback(async (novosPagamentos: PagamentosMap) => {
     await updatePagamentos(novosPagamentos);
   }, [updatePagamentos]);
+
+  const handleUpdateEntradas = useCallback(async (novasEntradas: LancamentoFinanceiro[]) => {
+    await updateEntradas(novasEntradas);
+  }, [updateEntradas]);
+
+  const handleUpdateSaidas = useCallback(async (novasSaidas: LancamentoFinanceiro[]) => {
+    await updateSaidas(novasSaidas);
+  }, [updateSaidas]);
 
   const handleUpdateCategoriasEntrada = useCallback(async (novasCats: any[]) => {
     await updateCategorias(novasCats, categoriasSaida);
@@ -206,9 +214,9 @@ function AppContent() {
             pagamentos={pagamentos}
             onUpdatePagamentos={handleUpdatePagamentos}
             entradas={entradas}
-            onUpdateEntradas={async () => {}}
+            onUpdateEntradas={handleUpdateEntradas}
             saidas={saidas}
-            onUpdateSaidas={async () => {}}
+            onUpdateSaidas={handleUpdateSaidas}
             categoriasEntrada={categoriasEntrada}
             onUpdateCategoriasEntrada={handleUpdateCategoriasEntrada}
             categoriasSaida={categoriasSaida}

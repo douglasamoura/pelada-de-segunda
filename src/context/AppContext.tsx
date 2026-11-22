@@ -391,6 +391,8 @@ export function useFinanceiro() {
     saidas: state.saidas,
     categoriasEntrada: state.categoriasEntrada,
     categoriasSaida: state.categoriasSaida,
+    updateEntradas: persistEntradas,
+    updateSaidas: persistSaidas,
     addEntrada: (e: LancamentoFinanceiro) => {
       const novas = [e, ...state.entradas];
       persistEntradas(novas);
