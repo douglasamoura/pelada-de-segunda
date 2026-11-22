@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AppState,
@@ -22,6 +22,7 @@ import { CONFIG_PADRAO, JOGADORES_INICIAIS, PAGAMENTOS_INICIAIS, ENTRADAS_INICIA
 // ============================================
 
 const inicialState: AppState = {
+  isHydrated: false,
   config: CONFIG_PADRAO,
   players: JOGADORES_INICIAIS,
   pagamentos: PAGAMENTOS_INICIAIS,
@@ -192,9 +193,9 @@ function appReducer(state: AppState, action: AppAction): AppState {
 
     // Reset / Hydrate
     case 'RESET_APP':
-      return inicialState;
+      return { ...inicialState, isHydrated: true };
     case 'HYDRATE':
-      return { ...state, ...action.payload };
+      return { ...state, ...action.payload, isHydrated: true };
 
     default:
       return state;
@@ -247,6 +248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     } catch (e) {
       console.error('Erro no hydrate:', e);
+      dispatch({ type: 'HYDRATE', payload: { ...inicialState, isHydrated: true } });
     }
   }, []);
 
@@ -335,7 +337,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     hydrate();
   }, [hydrate]);
 
-  const value: AppContextValue = {
+  const value = useMemo<AppContextValue>(() => ({
     state,
     dispatch,
     hydrate,
@@ -351,7 +353,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     addNotificacao,
-  };
+  }), [
+    state,
+    dispatch,
+    hydrate,
+    persistConfig,
+    persistPlayers,
+    persistPagamentos,
+    persistEntradas,
+    persistSaidas,
+    persistCategorias,
+    persistHistoricoRanking,
+    persistPartidas,
+    persistRodadas,
+    login,
+    logout,
+    addNotificacao,
+  ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
@@ -368,25 +386,34 @@ export function useApp() {
   return context;
 }
 
-// Hooks específicos para cada fatia do estado (performance)
+// Hooks específicos para cada fatia do estado (otimizados com useMemo para evitar re-renderizações desnecessárias)
 export function useConfig() {
   const { state, persistConfig } = useApp();
-  return { config: state.config, updateConfig: persistConfig };
+  return useMemo(() => ({
+    config: state.config,
+    updateConfig: persistConfig,
+  }), [state.config, persistConfig]);
 }
 
 export function usePlayers() {
   const { state, persistPlayers } = useApp();
-  return { players: state.players, updatePlayers: persistPlayers };
+  return useMemo(() => ({
+    players: state.players,
+    updatePlayers: persistPlayers,
+  }), [state.players, persistPlayers]);
 }
 
 export function usePagamentos() {
   const { state, persistPagamentos } = useApp();
-  return { pagamentos: state.pagamentos, updatePagamentos: persistPagamentos };
+  return useMemo(() => ({
+    pagamentos: state.pagamentos,
+    updatePagamentos: persistPagamentos,
+  }), [state.pagamentos, persistPagamentos]);
 }
 
 export function useFinanceiro() {
   const { state, persistEntradas, persistSaidas, persistCategorias } = useApp();
-  return {
+  return useMemo(() => ({
     entradas: state.entradas,
     saidas: state.saidas,
     categoriasEntrada: state.categoriasEntrada,
@@ -419,17 +446,20 @@ export function useFinanceiro() {
     },
     updateCategorias: (entradas: CategoriaFinanceira[], saidas: CategoriaFinanceira[]) =>
       persistCategorias(entradas, saidas),
-  };
+  }), [state.entradas, state.saidas, state.categoriasEntrada, state.categoriasSaida, persistEntradas, persistSaidas, persistCategorias]);
 }
 
 export function useRanking() {
   const { state, persistHistoricoRanking } = useApp();
-  return { historicoRanking: state.historicoRanking, updateHistoricoRanking: persistHistoricoRanking };
+  return useMemo(() => ({
+    historicoRanking: state.historicoRanking,
+    updateHistoricoRanking: persistHistoricoRanking,
+  }), [state.historicoRanking, persistHistoricoRanking]);
 }
 
 export function usePartidas() {
   const { state, persistPartidas, persistRodadas } = useApp();
-  return {
+  return useMemo(() => ({
     partidasHistorico: state.partidasHistorico,
     rodadasHistorico: state.rodadasHistorico,
     addPartida: (p: PartidaRealizada) => {
@@ -440,22 +470,33 @@ export function usePartidas() {
       const novas = [r, ...state.rodadasHistorico];
       persistRodadas(novas);
     },
-  };
+  }), [state.partidasHistorico, state.rodadasHistorico, persistPartidas, persistRodadas]);
 }
 
 export function useAuth() {
   const { state, login, logout } = useApp();
-  return { usuarioLogado: state.usuarioLogado, login, logout, ehAdmin: Boolean(state.usuarioLogado?.ehAdmin) };
+  return useMemo(() => ({
+    usuarioLogado: state.usuarioLogado,
+    login,
+    logout,
+    ehAdmin: Boolean(state.usuarioLogado?.ehAdmin),
+  }), [state.usuarioLogado, login, logout]);
 }
 
 export function useUI() {
   const { state, dispatch } = useApp();
-  return {
+  const setAbaAtiva = useCallback((aba: AppState['abaAtiva']) => {
+    dispatch({ type: 'SET_ABA_ATIVA', payload: aba });
+  }, [dispatch]);
+  const setTema = useCallback((tema: AppState['tema']) => {
+    dispatch({ type: 'SET_TEMA', payload: tema });
+  }, [dispatch]);
+  return useMemo(() => ({
     abaAtiva: state.abaAtiva,
-    setAbaAtiva: (aba: AppState['abaAtiva']) => dispatch({ type: 'SET_ABA_ATIVA', payload: aba }),
+    setAbaAtiva,
     tema: state.tema,
-    setTema: (tema: AppState['tema']) => dispatch({ type: 'SET_TEMA', payload: tema }),
-  };
+    setTema,
+  }), [state.abaAtiva, setAbaAtiva, state.tema, setTema]);
 }
 
 export function useNotificacoes() {

@@ -218,6 +218,9 @@ export interface Notificacao {
 
 // --- Estado Global da Aplicação ---
 export interface AppState {
+  // Controle de Carregamento
+  isHydrated: boolean;
+
   // Config
   config: ConfigPelada;
   

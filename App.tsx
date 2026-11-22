@@ -33,9 +33,8 @@ function AppContent() {
   const { config, updateConfig } = useConfig();
   const { pagamentos, updatePagamentos } = usePagamentos();
   const { entradas, saidas, categoriasEntrada, categoriasSaida, updateCategorias, updateEntradas, updateSaidas } = useFinanceiro();
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
   
-  const [carregando, setCarregando] = React.useState(true);
   const [timesAtuais, setTimesAtuais] = React.useState<TimePartida[] | null>(null);
   const [jogadoresPreSelecionados, setJogadoresPreSelecionados] = React.useState<Jogador[] | null>(null);
 
@@ -56,13 +55,8 @@ function AppContent() {
     });
   }, [dispatch]);
 
-  // Simula carregamento inicial (o Context já fez o hydrate)
-  useEffect(() => {
-    const timer = setTimeout(() => setCarregando(false), 100);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (carregando) {
+  // Bloqueio enquanto o Context restaura dados do AsyncStorage
+  if (!state.isHydrated) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#10b981" />

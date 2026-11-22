@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 
-export default function RankingTab({
+function RankingTab({
   players,
   historicoRanking,
   onUpdateHistoricoRanking,
@@ -811,3 +811,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+export default React.memo(RankingTab);

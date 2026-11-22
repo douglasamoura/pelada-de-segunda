@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 
-export default function PresencaTab({
+function PresencaTab({
   players,
   usuarioLogado,
   ehAdmin,
@@ -913,3 +913,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+export default React.memo(PresencaTab);

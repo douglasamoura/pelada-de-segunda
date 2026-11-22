@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { AuthService } from '../services/authService';
 
-export default function LoginScreen({ players, onLoginSucesso }) {
+function LoginScreen({ players, onLoginSucesso }) {
   const [login, setLogin] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -282,4 +282,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 });
+
+export default React.memo(LoginScreen);
 

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { normalizarLogin } from '../services/authService';
 
-export default function PlayersTab({
+function PlayersTab({
   players,
   onUpdatePlayers,
 }) {
@@ -941,3 +941,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+export default React.memo(PlayersTab);

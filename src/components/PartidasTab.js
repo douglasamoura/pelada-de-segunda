@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { sortearTimesEquilibrados } from '../utils/teamBalancer';
 
-export default function PartidasTab({
+function PartidasTab({
   timesAtuais,
   setTimesAtuais,
   players,
@@ -1546,3 +1546,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+export default React.memo(PartidasTab);

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { MESES, STATUS_CORES } from '../data/initialData';
 
-export default function FinanceiroTab({
+function FinanceiroTab({
   config,
   onUpdateConfig,
   players,
@@ -2228,3 +2228,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 });
+
+export default React.memo(FinanceiroTab);
