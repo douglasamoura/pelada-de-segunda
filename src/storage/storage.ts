@@ -306,4 +306,55 @@ export const StorageService = {
       console.error(`[Storage] Erro ao remover ${key}:`, e);
     }
   },
+
+  /**
+   * Exporta todos os dados para um objeto JSON (backup)
+   */
+  async exportarDados(): Promise<string> {
+    try {
+      const dados = await this.carregarDadosCompletos();
+      const sessao = await AsyncStorage.getItem('@pelada_usuario_sessao');
+      const exportacao = {
+        ...dados,
+        sessao: sessao ? JSON.parse(sessao) : null,
+        exportadoEm: new Date().toISOString(),
+        versao: DATA_VERSION,
+      };
+      return JSON.stringify(exportacao, null, 2);
+    } catch (e) {
+      console.error('[Storage] Erro ao exportar dados:', e);
+      throw new Error('Falha ao exportar dados do app.');
+    }
+  },
+
+  /**
+   * Importa dados de um objeto JSON (restauração de backup)
+   */
+  async importarDados(json: string): Promise<void> {
+    try {
+      const dados = JSON.parse(json);
+      const promises: Promise<void>[] = [];
+
+      if (dados.config) promises.push(this.salvarConfig(dados.config));
+      if (dados.players) promises.push(this.salvarPlayers(dados.players));
+      if (dados.pagamentos) promises.push(this.salvarPagamentos(dados.pagamentos));
+      if (dados.entradas) promises.push(this.salvarEntradas(dados.entradas));
+      if (dados.saidas) promises.push(this.salvarSaidas(dados.saidas));
+      if (dados.categoriasEntrada && dados.categoriasSaida) {
+        promises.push(this.salvarCategorias(dados.categoriasEntrada, dados.categoriasSaida));
+      }
+      if (dados.historicoRanking) promises.push(this.salvarHistoricoRanking(dados.historicoRanking));
+      if (dados.partidasHistorico) promises.push(this.salvarPartidas(dados.partidasHistorico));
+      if (dados.rodadasHistorico) promises.push(this.salvarRodadas(dados.rodadasHistorico));
+      if (dados.sessao) {
+        promises.push(AsyncStorage.setItem('@pelada_usuario_sessao', JSON.stringify(dados.sessao)));
+      }
+
+      await Promise.all(promises);
+      await AsyncStorage.setItem(KEYS.DATA_VERSION, DATA_VERSION);
+    } catch (e) {
+      console.error('[Storage] Erro ao importar dados:', e);
+      throw new Error('Falha ao importar dados. Verifique se o arquivo é válido.');
+    }
+  },
 };

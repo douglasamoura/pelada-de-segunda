@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,9 +8,10 @@ import {
   StatusBar,
   ActivityIndicator,
   Platform,
+  TextInput,
 } from 'react-native';
 
-import { AppProvider, useAuth, useUI, usePlayers, useRanking, useFinanceiro, useConfig, usePagamentos, useApp } from './src/context/AppContext';
+import { AppProvider, useAuth, useUI, usePlayers, useRanking, useFinanceiro, useConfig, usePagamentos, useApp, usePartidas, useNotificacoes } from './src/context/AppContext';
 import { AuthService } from './src/services/authService';
 import LoginScreen from './src/components/LoginScreen';
 import FinanceiroTab from './src/components/FinanceiroTab';
@@ -18,6 +19,7 @@ import PlayersTab from './src/components/PlayersTab';
 import PartidasTab from './src/components/PartidasTab';
 import RankingTab from './src/components/RankingTab';
 import PresencaTab from './src/components/PresencaTab';
+import HistoricoTab from './src/components/HistoricoTab';
 import { Jogador, TimePartida, HistoricoRanking, ConfigPelada, PagamentosMap, LancamentoFinanceiro } from './src/types';
 import { sortearTimesEquilibrados } from './src/utils/teamBalancer';
 
@@ -33,10 +35,15 @@ function AppContent() {
   const { config, updateConfig } = useConfig();
   const { pagamentos, updatePagamentos } = usePagamentos();
   const { entradas, saidas, categoriasEntrada, categoriasSaida, updateCategorias, updateEntradas, updateSaidas } = useFinanceiro();
-  const { state, dispatch } = useApp();
+  const { state, dispatch, exportarDados, importarDados } = useApp();
+  const { partidasHistorico, rodadasHistorico } = usePartidas();
+  const { add: addNotificacao } = useNotificacoes();
   
   const [timesAtuais, setTimesAtuais] = React.useState<TimePartida[] | null>(null);
   const [jogadoresPreSelecionados, setJogadoresPreSelecionados] = React.useState<Jogador[] | null>(null);
+  const [mostrarModalBackup, setMostrarModalBackup] = useState(false);
+  const [backupTexto, setBackupTexto] = useState('');
+  const [importTexto, setImportTexto] = useState('');
 
   // Proteção: caso um usuário comum tente ficar na aba jogadores, redireciona para presença
   useEffect(() => {
@@ -117,6 +124,44 @@ function AppContent() {
     await updateCategorias(categoriasEntrada, novasCats);
   }, [updateCategorias, categoriasEntrada]);
 
+  const handleExportarBackup = useCallback(async () => {
+    try {
+      const json = await exportarDados();
+      setBackupTexto(json);
+      setMostrarModalBackup(true);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Backup gerado',
+        mensagem: 'Os dados da pelada foram exportados com sucesso.',
+      });
+    } catch (e) {
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro no backup',
+        mensagem: 'Não foi possível exportar os dados.',
+      });
+    }
+  }, [exportarDados, addNotificacao]);
+
+  const handleImportarBackup = useCallback(async () => {
+    try {
+      await importarDados(importTexto);
+      setImportTexto('');
+      setMostrarModalBackup(false);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Backup restaurado',
+        mensagem: 'Os dados foram importados com sucesso.',
+      });
+    } catch (e) {
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro na importação',
+        mensagem: 'Não foi possível importar os dados. Verifique o formato.',
+      });
+    }
+  }, [importarDados, addNotificacao]);
+
   return (
     <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="light-content" {...(Platform.OS !== 'web' ? { backgroundColor: '#064e3b' } : {})} />
@@ -140,6 +185,16 @@ function AppContent() {
                 {ehAdmin ? '👑 Administrador' : '⚽ Jogador'}
               </Text>
             </View>
+
+            {/* BOTÃO DE BACKUP / RESTAURAÇÃO (ADMIN) */}
+            {ehAdmin && (
+              <TouchableOpacity
+                style={styles.btnSairHeader}
+                onPress={handleExportarBackup}
+              >
+                <Text style={styles.btnSairHeaderTxt}>💾 Backup</Text>
+              </TouchableOpacity>
+            )}
 
             {/* BOTÃO DE SAIR / LOGOUT */}
             <TouchableOpacity
@@ -177,6 +232,7 @@ function AppContent() {
             jogadoresPreSelecionados={jogadoresPreSelecionados}
             onAdicionarPontosRodada={handleAdicionarPontosRodada}
             ehAdmin={ehAdmin}
+            usuarioLogado={usuarioLogado}
           />
         )}
 
@@ -187,6 +243,7 @@ function AppContent() {
             historicoRanking={historicoRanking}
             onUpdateHistoricoRanking={handleUpdateHistoricoRanking}
             ehAdmin={ehAdmin}
+            usuarioLogado={usuarioLogado}
           />
         )}
 
@@ -195,6 +252,8 @@ function AppContent() {
           <PlayersTab
             players={players}
             onUpdatePlayers={handleUpdatePlayers}
+            ehAdmin={ehAdmin}
+            usuarioLogado={usuarioLogado}
           />
         )}
 
@@ -204,7 +263,7 @@ function AppContent() {
             config={config}
             onUpdateConfig={handleUpdateConfig}
             players={players}
-                    onUpdatePlayers={handleUpdatePlayers}
+            onUpdatePlayers={handleUpdatePlayers}
             pagamentos={pagamentos}
             onUpdatePagamentos={handleUpdatePagamentos}
             entradas={entradas}
@@ -218,7 +277,68 @@ function AppContent() {
             ehAdmin={ehAdmin}
           />
         )}
+
+        {/* 6) HISTÓRICO */}
+        {abaAtiva === 'historico' && (
+          <HistoricoTab
+            partidasHistorico={partidasHistorico}
+            rodadasHistorico={rodadasHistorico}
+            players={players}
+            ehAdmin={ehAdmin}
+            usuarioLogado={usuarioLogado}
+          />
+        )}
       </View>
+
+      {/* MODAL DE BACKUP / RESTAURAÇÃO */}
+      {mostrarModalBackup && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitulo}>💾 Backup & Restauração</Text>
+
+            <TouchableOpacity
+              style={styles.btnBackupAction}
+              onPress={handleExportarBackup}
+            >
+              <Text style={styles.btnBackupActionTxt}>📤 Exportar Backup (Copiar JSON)</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.modalLabel}>Texto do Backup (JSON):</Text>
+            <TextInput
+              style={styles.modalTextInput}
+              value={backupTexto}
+              onChangeText={setBackupTexto}
+              editable={false}
+              multiline
+              numberOfLines={8}
+            />
+
+            <Text style={styles.modalLabel}>Restaurar a partir de JSON:</Text>
+            <TextInput
+              style={styles.modalTextInput}
+              value={importTexto}
+              onChangeText={setImportTexto}
+              multiline
+              numberOfLines={4}
+            />
+
+            <View style={styles.modalBotoes}>
+              <TouchableOpacity
+                style={styles.btnModalSecundario}
+                onPress={() => setMostrarModalBackup(false)}
+              >
+                <Text style={styles.btnModalSecundarioTxt}>Fechar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnModalPrimario}
+                onPress={handleImportarBackup}
+              >
+                <Text style={styles.btnModalPrimarioTxt}>📥 Restaurar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* BARRA DE NAVEGAÇÃO INFERIOR COM A ORDEM SOLICITADA */}
       <View style={styles.bottomNav}>
@@ -228,6 +348,7 @@ function AppContent() {
           { key: 'ranking', label: 'Ranking', icon: '🏆' },
           ...(ehAdmin ? [{ key: 'jogadores', label: 'Jogadores', icon: '👥' }] : []),
           { key: 'caixa', label: 'Caixa', icon: '💰' },
+          { key: 'historico', label: 'Histórico', icon: '📜' },
         ].map((tab) => {
           const ativo = abaAtiva === tab.key;
           return (
@@ -377,5 +498,86 @@ const styles = StyleSheet.create({
   navLabelAtivo: {
     color: '#34d399',
     fontWeight: '800',
+  },
+
+  // Modal Backup
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalContent: {
+    backgroundColor: '#062615',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#10b981',
+    maxHeight: '90%',
+  },
+  modalTitulo: {
+    color: '#f8fafc',
+    fontSize: 20,
+    fontWeight: '900',
+    marginBottom: 16,
+  },
+  modalLabel: {
+    color: '#a7f3d0',
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+    marginTop: 12,
+  },
+  modalTextInput: {
+    backgroundColor: '#041f11',
+    color: '#f8fafc',
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 11,
+    fontFamily: 'monospace',
+    borderWidth: 1,
+    borderColor: '#0f4829',
+    textAlignVertical: 'top',
+  },
+  btnBackupAction: {
+    backgroundColor: '#10b981',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  btnBackupActionTxt: {
+    color: '#022c22',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  modalBotoes: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 16,
+  },
+  btnModalPrimario: {
+    backgroundColor: '#10b981',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+  },
+  btnModalPrimarioTxt: {
+    color: '#022c22',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  btnModalSecundario: {
+    backgroundColor: '#1e293b',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+  },
+  btnModalSecundarioTxt: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

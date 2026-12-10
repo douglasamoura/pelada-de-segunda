@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { sortearTimesEquilibrados } from '../utils/teamBalancer';
+import { usePartidas, useRanking } from '../context/AppContext';
 
 function PartidasTab({
   timesAtuais,
@@ -100,6 +101,10 @@ function PartidasTab({
 
   // Pontos da rodada acumulados por jogador
   const [pontosRodada, setPontosRodada] = useState({});
+
+  // Hooks de persistência
+  const { addPartida } = usePartidas();
+  const { historicoRanking, updateHistoricoRanking } = useRanking();
 
   const alertSimples = (titulo, mensagem) => {
     if (Platform.OS === 'web') {
@@ -390,6 +395,11 @@ function PartidasTab({
     };
     setPartidasRealizadas([registroPartida, ...partidasRealizadas]);
 
+    // Persiste partida no storage
+    if (addPartida) {
+      addPartida(registroPartida);
+    }
+
     // Rotação: Quem fica vira Time Casa. O 3º time entra como desafiante!
     setTimeCasa(timeQueFica);
     setTimeVisitante(timeEspera);
@@ -420,6 +430,40 @@ function PartidasTab({
     const dataHoje = new Date().toLocaleDateString('pt-BR');
     if (onAdicionarPontosRodada) {
       onAdicionarPontosRodada(pontosRodada, dataHoje);
+    }
+
+    // Persiste o histórico atualizado no storage
+    if (updateHistoricoRanking) {
+      // Reconstroi o historico completo a partir dos pontos da rodada + estado anterior
+      const novoHistorico = { ...historicoRanking };
+      Object.entries(pontosRodada).forEach(([playerId, stats]) => {
+        if (!novoHistorico[playerId]) {
+          const jogador = players.find((p) => p.id === playerId);
+          novoHistorico[playerId] = {
+            nome: jogador?.nome || 'Desconhecido',
+            pontosTotais: 0,
+            pontosPorData: {},
+            vitorias: 0,
+            empates: 0,
+            derrotas: 0,
+            gols: 0,
+            assistencias: 0,
+            jogos: 0,
+            mvpCount: 0,
+          };
+        }
+        const atual = novoHistorico[playerId].pontosPorData[dataHoje] || 0;
+        novoHistorico[playerId].pontosPorData[dataHoje] = Math.round((atual + stats.pontos) * 10) / 10;
+        novoHistorico[playerId].pontosTotais = Math.round(
+          Object.values(novoHistorico[playerId].pontosPorData).reduce((a, b) => a + b, 0) * 10
+        ) / 10;
+        novoHistorico[playerId].vitorias += stats.vitorias || 0;
+        novoHistorico[playerId].empates += stats.empates || 0;
+        novoHistorico[playerId].gols += stats.gols || 0;
+        novoHistorico[playerId].assistencias += stats.assistencias || 0;
+        novoHistorico[playerId].jogos += stats.jogos || 0;
+      });
+      updateHistoricoRanking(novoHistorico);
     }
 
     alertSimples(

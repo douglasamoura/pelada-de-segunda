@@ -220,6 +220,8 @@ interface AppContextValue {
   persistHistoricoRanking: (historico: HistoricoRanking) => Promise<void>;
   persistPartidas: (partidas: PartidaRealizada[]) => Promise<void>;
   persistRodadas: (rodadas: RodadaCompleta[]) => Promise<void>;
+  exportarDados: () => Promise<string>;
+  importarDados: (json: string) => Promise<void>;
   login: (usuario: UsuarioSessao) => Promise<void>;
   logout: () => Promise<void>;
   addNotificacao: (notif: Omit<Notificacao, 'id' | 'data' | 'lida'>) => Promise<void>;
@@ -252,57 +254,177 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // --- Persistência individual ---
+  // --- Notificações ---
+  const addNotificacao = useCallback(async (notif: Omit<Notificacao, 'id' | 'data' | 'lida'>) => {
+    const nova: Notificacao = {
+      ...notif,
+      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      data: new Date().toISOString(),
+      lida: false,
+    };
+    dispatch({ type: 'ADD_NOTIFICACAO', payload: nova });
+    
+    // TODO: Agendar notificação push local se necessário
+    // await Notifications.scheduleNotificationAsync({...});
+  }, []);
+
+  // --- Persistência individual com tratamento de erro ---
   const persistConfig = useCallback(async (config: ConfigPelada) => {
     dispatch({ type: 'SET_CONFIG', payload: config });
-    await StorageService.salvarConfig(config);
-  }, []);
+    try {
+      await StorageService.salvarConfig(config);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar config:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar configuração',
+        mensagem: 'Não foi possível salvar as configurações no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistPlayers = useCallback(async (players: Jogador[]) => {
     dispatch({ type: 'SET_PLAYERS', payload: players });
-    await StorageService.salvarPlayers(players);
-  }, []);
+    try {
+      await StorageService.salvarPlayers(players);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar players:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar jogadores',
+        mensagem: 'Não foi possível salvar os jogadores no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistPagamentos = useCallback(async (pagamentos: PagamentosMap) => {
     dispatch({ type: 'SET_PAGAMENTOS', payload: pagamentos });
-    await StorageService.salvarPagamentos(pagamentos);
-  }, []);
+    try {
+      await StorageService.salvarPagamentos(pagamentos);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar pagamentos:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar pagamentos',
+        mensagem: 'Não foi possível salvar os pagamentos no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistEntradas = useCallback(async (entradas: LancamentoFinanceiro[]) => {
     dispatch({ type: 'SET_ENTRADAS', payload: entradas });
-    await StorageService.salvarEntradas(entradas);
-  }, []);
+    try {
+      await StorageService.salvarEntradas(entradas);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar entradas:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar entradas',
+        mensagem: 'Não foi possível salvar as entradas no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistSaidas = useCallback(async (saidas: LancamentoFinanceiro[]) => {
     dispatch({ type: 'SET_SAIDAS', payload: saidas });
-    await StorageService.salvarSaidas(saidas);
-  }, []);
+    try {
+      await StorageService.salvarSaidas(saidas);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar saídas:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar saídas',
+        mensagem: 'Não foi possível salvar as saídas no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistCategorias = useCallback(async (entradas: CategoriaFinanceira[], saidas: CategoriaFinanceira[]) => {
     dispatch({ type: 'SET_CATEGORIAS_ENTRADA', payload: entradas });
     dispatch({ type: 'SET_CATEGORIAS_SAIDA', payload: saidas });
-    await StorageService.salvarCategorias(entradas, saidas);
-  }, []);
+    try {
+      await StorageService.salvarCategorias(entradas, saidas);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar categorias:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar categorias',
+        mensagem: 'Não foi possível salvar as categorias no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistHistoricoRanking = useCallback(async (historico: HistoricoRanking) => {
     dispatch({ type: 'SET_HISTORICO_RANKING', payload: historico });
-    await StorageService.salvarHistoricoRanking(historico);
-  }, []);
+    try {
+      await StorageService.salvarHistoricoRanking(historico);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar ranking:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar ranking',
+        mensagem: 'Não foi possível salvar o ranking no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistPartidas = useCallback(async (partidas: PartidaRealizada[]) => {
     dispatch({ type: 'SET_PARTIDAS_HISTORICO', payload: partidas });
-    await StorageService.salvarPartidas(partidas);
-  }, []);
+    try {
+      await StorageService.salvarPartidas(partidas);
+    } catch (e) {
+      console.error('[Storage] Erro ao salvar partidas:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar partidas',
+        mensagem: 'Não foi possível salvar as partidas no armazenamento local.',
+      });
+    }
+  }, [addNotificacao]);
 
   const persistRodadas = useCallback(async (rodadas: RodadaCompleta[]) => {
     dispatch({ type: 'SET_RODADAS_HISTORICO', payload: rodadas });
-    // Salvar rodadas também no storage (chave nova)
     try {
-      await AsyncStorage.setItem('@pelada_rodadas_hist', JSON.stringify(rodadas));
+      await StorageService.salvarRodadas(rodadas);
     } catch (e) {
-      console.error('Erro ao salvar rodadas:', e);
+      console.error('[Storage] Erro ao salvar rodadas:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao salvar rodadas',
+        mensagem: 'Não foi possível salvar as rodadas no armazenamento local.',
+      });
     }
-  }, []);
+  }, [addNotificacao]);
+
+  const exportarDados = useCallback(async (): Promise<string> => {
+    try {
+      return await StorageService.exportarDados();
+    } catch (e) {
+      console.error('[Storage] Erro ao exportar dados:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao exportar backup',
+        mensagem: 'Não foi possível exportar os dados.',
+      });
+      throw e;
+    }
+  }, [addNotificacao]);
+
+  const importarDados = useCallback(async (json: string): Promise<void> => {
+    try {
+      await StorageService.importarDados(json);
+      // Re-hydrate após importação
+      await hydrate();
+    } catch (e) {
+      console.error('[Storage] Erro ao importar dados:', e);
+      addNotificacao({
+        tipo: 'sistema',
+        titulo: 'Erro ao importar backup',
+        mensagem: 'Não foi possível importar os dados.',
+      });
+      throw e;
+    }
+  }, [hydrate, addNotificacao]);
 
   // --- Auth ---
   const login = useCallback(async (usuario: UsuarioSessao) => {
@@ -316,20 +438,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'SET_ABA_ATIVA', payload: 'presenca' });
     const { AuthService } = await import('../services/authService');
     await AuthService.fazerLogout();
-  }, []);
-
-  // --- Notificações ---
-  const addNotificacao = useCallback(async (notif: Omit<Notificacao, 'id' | 'data' | 'lida'>) => {
-    const nova: Notificacao = {
-      ...notif,
-      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      data: new Date().toISOString(),
-      lida: false,
-    };
-    dispatch({ type: 'ADD_NOTIFICACAO', payload: nova });
-    
-    // TODO: Agendar notificação push local se necessário
-    // await Notifications.scheduleNotificationAsync({...});
   }, []);
 
   // Effect: hydrate na montagem
@@ -350,6 +458,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     persistHistoricoRanking,
     persistPartidas,
     persistRodadas,
+    exportarDados,
+    importarDados,
     login,
     logout,
     addNotificacao,
@@ -366,6 +476,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     persistHistoricoRanking,
     persistPartidas,
     persistRodadas,
+    exportarDados,
+    importarDados,
     login,
     logout,
     addNotificacao,

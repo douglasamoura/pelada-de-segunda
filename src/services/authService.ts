@@ -5,10 +5,6 @@ import { Jogador, UsuarioSessao } from '../types';
 const SESSAO_KEY = '@pelada_usuario_sessao';
 const BCRYPT_ROUNDS = 10;
 
-// Senhas padrão (apenas para primeira configuração/migração)
-const SENHA_PADRAO_JOGADOR = '123456';
-const SENHA_PADRAO_ADMIN = '654321';
-
 /**
  * Normaliza o nome do jogador para gerar o identificador de login
  * Ex: "Rogério" -> "rogerio", "Filipão" -> "filipao", "Leo Sanfona" -> "leosanfona"
@@ -50,12 +46,9 @@ export async function migrarSenhasParaHash(players: Jogador[]): Promise<Jogador[
         return p;
       }
       
-      // Determina qual senha padrão usar baseada no papel
+      // Jogadores sem hash recebem senhaHash nulo — precisarão definir uma senha via admin
       const ehAdmin = p.ehAdmin || p.papel === 'admin' || normalizarLogin(p.nome) === 'douglas';
-      const senhaPadrao = ehAdmin ? SENHA_PADRAO_ADMIN : SENHA_PADRAO_JOGADOR;
-      
-      const senhaHash = await gerarHashSenha(senhaPadrao);
-      return { ...p, senhaHash, ehAdmin, papel: ehAdmin ? 'admin' as const : 'jogador' as const };
+      return { ...p, senhaHash: undefined, ehAdmin, papel: ehAdmin ? 'admin' as const : 'jogador' as const };
     })
   );
   return atualizados;
@@ -83,36 +76,30 @@ export const AuthService = {
     // 1. REGRA DO ADMINISTRADOR PRINCIPAL (DOUGLAS) - login fixo "douglas"
     if (loginLimpo === 'douglas') {
       const douglasPlayer = players.find((p) => normalizarLogin(p.nome) === 'douglas');
-      
-      // Verifica senha: primeiro tenta hash salvo, depois fallback para senha padrão
-      let senhaValida = false;
-      if (douglasPlayer?.senhaHash) {
-        senhaValida = await verificarSenha(senhaLimpa, douglasPlayer.senhaHash);
-      } else {
-        // Fallback para senha padrão hardcoded (migração)
-        senhaValida = senhaLimpa === SENHA_PADRAO_ADMIN;
+
+      if (!douglasPlayer) {
+        return {
+          sucesso: false,
+          mensagem: 'Usuário Douglas não encontrado no elenco.',
+        };
       }
 
-      if (senhaValida) {
-        const douglasObj = douglasPlayer || {
-          id: 'j_douglas',
-          nome: 'Douglas',
-          avatar: '⭐',
-          status: 'Mensalista' as const,
-          posicao: 'Linha' as const,
-          velocidade: 5,
-          chute: 5,
-          marcacao: 5,
-          passe: 5,
-          habilidade: 5,
-          overall: 25,
+      // Verifica senha: somente hash salvo (sem fallback hardcoded)
+      if (!douglasPlayer.senhaHash) {
+        return {
+          sucesso: false,
+          mensagem: 'Senha do administrador não configurada. Peça a outro admin para definir sua senha.',
         };
+      }
 
+      const senhaValida = await verificarSenha(senhaLimpa, douglasPlayer.senhaHash);
+
+      if (senhaValida) {
         const usuarioAdmin: UsuarioSessao = {
-          ...douglasObj,
+          ...douglasPlayer,
           login: 'douglas',
           ehAdmin: true,
-                  papel: 'admin' as const,
+          papel: 'admin' as const,
           autenticadoEm: new Date().toISOString(),
         };
 
@@ -139,15 +126,15 @@ export const AuthService = {
     // Verifica se é admin (promovido por outro admin)
     const ehJogadorAdmin = Boolean(jogador.ehAdmin) || jogador.papel === 'admin';
 
-    // Verifica senha com bcrypt
-    let senhaValida = false;
-    if (jogador.senhaHash) {
-      senhaValida = await verificarSenha(senhaLimpa, jogador.senhaHash);
-    } else {
-      // Fallback para migração: senhas padrão antigas
-      const senhaPadrao = ehJogadorAdmin ? SENHA_PADRAO_ADMIN : SENHA_PADRAO_JOGADOR;
-      senhaValida = senhaLimpa === senhaPadrao;
+    // Verifica senha com bcrypt (sem fallback hardcoded)
+    if (!jogador.senhaHash) {
+      return {
+        sucesso: false,
+        mensagem: 'Sua senha ainda não foi configurada. Peça ao administrador para definir uma senha inicial.',
+      };
     }
+
+    const senhaValida = await verificarSenha(senhaLimpa, jogador.senhaHash);
 
     if (!senhaValida) {
       return {
@@ -183,14 +170,14 @@ export const AuthService = {
       return { sucesso: false, mensagem: 'Jogador não encontrado.' };
     }
 
-    let senhaValida = false;
-    if (jogador.senhaHash) {
-      senhaValida = await verificarSenha(senhaAtual, jogador.senhaHash);
-    } else {
-      const ehAdmin = Boolean(jogador.ehAdmin) || jogador.papel === 'admin';
-      const senhaPadrao = ehAdmin ? SENHA_PADRAO_ADMIN : SENHA_PADRAO_JOGADOR;
-      senhaValida = senhaAtual === senhaPadrao;
+    if (!jogador.senhaHash) {
+      return {
+        sucesso: false,
+        mensagem: 'Sua senha ainda não foi configurada. Peça ao administrador para definir uma senha inicial.',
+      };
     }
+
+    const senhaValida = await verificarSenha(senhaAtual, jogador.senhaHash);
 
     if (!senhaValida) {
       return { sucesso: false, mensagem: 'Senha atual incorreta.' };

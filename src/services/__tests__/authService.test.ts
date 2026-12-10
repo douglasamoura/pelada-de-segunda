@@ -1,51 +1,62 @@
 import { AuthService, normalizarLogin, gerarHashSenha, verificarSenha } from '../authService';
 import { Jogador } from '../../types';
 
-const jogadoresMock: Jogador[] = [
-  {
-    id: 'j_douglas',
-    nome: 'Douglas',
-    status: 'Mensalista' as const,
-    posicao: 'Linha' as const,
-    avatar: '⭐',
-    velocidade: 5,
-    chute: 5,
-    marcacao: 5,
-    passe: 5,
-    habilidade: 5,
-    overall: 25,
-    ehAdmin: true,
-    papel: 'admin' as const,
-  },
-  {
-    id: 'j_alex',
-    nome: 'Alex',
-    status: 'Mensalista' as const,
-    posicao: 'Linha' as const,
-    avatar: '⭐',
-    velocidade: 1,
-    chute: 1,
-    marcacao: 2,
-    passe: 1,
-    habilidade: 1,
-    overall: 6,
-  },
-  {
-    id: 'j_bahia',
-    nome: 'Bahia',
-    status: 'Mensalista' as const,
-    posicao: 'Linha' as const,
-    avatar: '⭐',
-    velocidade: 5,
-    chute: 3,
-    marcacao: 4,
-    passe: 3,
-    habilidade: 3,
-    overall: 18,
-    ehAdmin: true,
-    papel: 'admin' as const,
-  },
-];
+let jogadoresMock: Jogador[];
+
+beforeAll(async () => {
+  const hashDouglas = await gerarHashSenha('654321');
+  const hashAlex = await gerarHashSenha('123456');
+  const hashBahia = await gerarHashSenha('654321');
+
+  jogadoresMock = [
+    {
+      id: 'j_douglas',
+      nome: 'Douglas',
+      status: 'Mensalista' as const,
+      posicao: 'Linha' as const,
+      avatar: '⭐',
+      velocidade: 5,
+      chute: 5,
+      marcacao: 5,
+      passe: 5,
+      habilidade: 5,
+      overall: 25,
+      ehAdmin: true,
+      papel: 'admin' as const,
+      senhaHash: hashDouglas,
+    },
+    {
+      id: 'j_alex',
+      nome: 'Alex',
+      status: 'Mensalista' as const,
+      posicao: 'Linha' as const,
+      avatar: '⭐',
+      velocidade: 1,
+      chute: 1,
+      marcacao: 2,
+      passe: 1,
+      habilidade: 1,
+      overall: 6,
+      senhaHash: hashAlex,
+    },
+    {
+      id: 'j_bahia',
+      nome: 'Bahia',
+      status: 'Mensalista' as const,
+      posicao: 'Linha' as const,
+      avatar: '⭐',
+      velocidade: 5,
+      chute: 3,
+      marcacao: 4,
+      passe: 3,
+      habilidade: 3,
+      overall: 18,
+      ehAdmin: true,
+      papel: 'admin' as const,
+      senhaHash: hashBahia,
+    },
+  ];
+});
 
 describe('authService', () => {
   describe('normalizarLogin', () => {
@@ -177,13 +188,14 @@ describe('authService', () => {
 
     it('deve normalizar login com acentos e espaços', async () => {
       // Adiciona jogador com acento
+      const hashRogerio = await gerarHashSenha('123456');
       const jogadoresComAcento = [
         ...jogadoresMock,
         {
           id: 'j_rogerio',
           nome: 'Rogério',
-              status: 'Mensalista' as const,
-              posicao: 'Linha' as const,
+          status: 'Mensalista' as const,
+          posicao: 'Linha' as const,
           avatar: '⭐',
           velocidade: 2,
           chute: 3,
@@ -191,6 +203,7 @@ describe('authService', () => {
           passe: 3,
           habilidade: 3,
           overall: 13,
+          senhaHash: hashRogerio,
         },
       ];
 

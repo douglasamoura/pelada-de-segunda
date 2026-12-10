@@ -127,6 +127,11 @@ export interface EventoPartida {
   minuto: number; // minuto do jogo (0-7)
   descricao?: string;
   createdAt: string;
+  // Campos estendidos para compatibilidade com lógica de pontuação
+  autorId?: string;
+  autorNome?: string;
+  assistenciaId?: string;
+  assistenciaNome?: string;
 }
 
 export interface PartidaRealizada {
@@ -245,7 +250,7 @@ export interface AppState {
   usuarioLogado: UsuarioSessao | null;
   
   // UI State
-  abaAtiva: 'presenca' | 'partidas' | 'ranking' | 'jogadores' | 'caixa' | 'historico' | 'configuracoes';
+  abaAtiva: 'presenca' | 'partidas' | 'ranking' | 'jogadores' | 'caixa' | 'historico';
   tema: 'claro' | 'escuro' | 'sistema';
   
   // Notificações

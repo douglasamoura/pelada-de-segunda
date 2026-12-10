@@ -21,7 +21,7 @@ interface TimesSemanaAnterior {
 }
 
 export function sortearTimesEquilibrados(
-  jogadoresSelecionados: Jogador[],
+  jogadoresSelecionados: Jogador[] | any[],
   numTimes: number = 3,
   jogadoresPorTime: number = 5,
   timesSemanaAnterior: TimesSemanaAnterior[] | null = null
